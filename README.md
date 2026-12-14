@@ -4,12 +4,24 @@ Aplicação Next.js (App Router) + TypeScript + Tailwind + Supabase (PostgreSQL)
 `index.html`, mantendo as mesmas regras de negócio, métricas, filtros e dados iniciais — agora com login,
 banco compartilhado, sub-itens com links, últimos locais acessados e backup JSON/CSV.
 
+## Atualizando um banco que já existe
+
+Quando uma versão nova trouxer arquivos em `supabase/migrations`, rode **antes de publicar**:
+
+```bash
+npm run db:setup
+```
+
+Ele aplica só as migrations que ainda não rodaram e mantém os dados. A `0002_quotes.sql` cria a tabela de
+orçamentos e converte os valores "Orçado" já digitados em orçamentos escolhidos.
+
 ## Funcionalidades
 
 | Rota | O que tem |
 |---|---|
 | `/login` | E-mail + senha. Sessão em cookie JWT assinado (`HttpOnly`, `SameSite=Lax`, `Secure` em produção). |
 | `/` | KPIs do protótipo (gasto, orçado, falta pagar, concluídas + barra), aviso de pendências, **últimos locais acessados** com resumo por cômodo, panorama por ambiente e próximas compras. |
+| `/compras/[id]` | Página do item: **vários orçamentos** (fornecedor, valor, prazo, frete e instalação, pagamento, validade, contato/WhatsApp, link), régua de preços, destaques de menor preço, mais rápido e vencendo, escolha do orçamento, produtos com link e detalhes. |
 | `/compras` | Busca, filtro por ambiente e situação (refletidos na URL), criar/editar/excluir, **sub-itens com link** (nome, URL, qtd., valor unitário, comprado), modo **Manual** ou **Somar sub-itens**, marcar sub-item como comprado direto na tabela. |
 | `/marcenaria` | Referência R13 completa (110 linhas • 271 peças • 74,7144 m²), busca e filtro por ambiente. Não soma no financeiro. |
 | `/dados` | Exportar backup JSON, exportar CSV (BOM UTF-8, separador `;`), importar backup (aceita também o JSON do protótipo antigo, versão 1). |
@@ -267,3 +279,8 @@ npm run build
 - CSV protegido contra injeção de fórmulas; importação de backup validada (zod) e atômica (transação).
 - **Recomendado:** depois do primeiro acesso, troque a senha padrão compartilhada. Para isso, gere um hash
   (`node -e "console.log(require('bcryptjs').hashSync('NOVA_SENHA', 12))"`) e atualize `app_users.password_hash` no Supabase.
+
+## Design
+
+As telas seguiram o guia [unslop](https://github.com/heydamir/unslop), de Damir Sokolovsky (CC BY 4.0):
+interface neutra, cor nas ilustrações dos cômodos e na régua de preços, e a trena como detalhe de assinatura.

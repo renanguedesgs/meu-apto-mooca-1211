@@ -12,10 +12,10 @@ export function MainLayout({ user, children }: { user: UserDTO; children: ReactN
         Pular para o conteúdo
       </a>
       <NavMenu user={user} />
-      <main id="conteudo" className={cn('mx-auto w-full flex-1 px-4 py-6 sm:px-7 sm:py-8', MAIN_LAYOUT.maxWidth)}>
+      <main id="conteudo" className={cn('mx-auto w-full flex-1 px-4 pb-8 pt-5 sm:px-7 sm:py-8', MAIN_LAYOUT.maxWidth)}>
         {children}
       </main>
-      <footer className={cn('mx-auto w-full px-4 pb-8 text-xs leading-relaxed text-ink-muted sm:px-7', MAIN_LAYOUT.maxWidth)}>
+      <footer className={cn('mx-auto w-full px-4 pb-28 text-xs leading-relaxed text-ink-muted sm:px-7 md:pb-8', MAIN_LAYOUT.maxWidth)}>
         <div className="border-t border-line pt-5">{MAIN_LAYOUT.footer}</div>
       </footer>
     </div>

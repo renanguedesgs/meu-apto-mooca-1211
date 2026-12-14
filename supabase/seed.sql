@@ -1,5 +1,5 @@
 -- Gerado por scripts/generate-seed-sql.ts — não edite à mão.
--- Rode DEPOIS de supabase/migrations/0001_init.sql. Idempotente.
+-- Rode DEPOIS das migrations em supabase/migrations (0001, 0002…). Idempotente.
 
 insert into app_users (name, email, password_hash) values
   ('Nayan de Faria', 'nayandefaria@gmail.com', '$2b$12$HPIdVaqbysDGFkn1f3w7bOgs4HvQUZFrPufbe6bdEzdmJYO009ad6'),
@@ -11,29 +11,38 @@ insert into budget_items (id, name, ambient, category, planned_quantity, unit, b
 select id, name, ambient, category, planned_quantity::double precision, unit, bought_quantity::double precision,
        status, quote_cents::int, paid_cents::int, vendor, purchase_date::date, note, source, amount_mode, position::int
 from (values
-  ('i1', 'Marcenaria — Banheiro', 'Banheiro', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '34 peças; 2.8587 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 0),
-  ('i2', 'Marcenaria — Cozinha', 'Cozinha', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '75 peças; 17.1186 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 1),
-  ('i3', 'Marcenaria — Lavanderia', 'Lavanderia', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '18 peças; 6.0999 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 2),
-  ('i4', 'Marcenaria — Sala', 'Sala', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '16 peças; 14.2015 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 3),
-  ('i5', 'Marcenaria — Quarto', 'Quarto', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '120 peças; 28.4567 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 4),
-  ('i6', 'Marcenaria — Quarto 2', 'Quarto 2', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '8 peças; 5.9790 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'manual', 5),
-  ('i7', 'Painel ripado dupla face', 'Sala / Quarto', 'Marcenaria', 1, 'conjunto', null, 'A confirmar', null, null, '', null, '1,53 × 1,13 m; 3,4578 m² brutos em duas faces; MDF 18 mm sugerido. Fora dos 74,7144 m². Estrutura e recortes a validar.', 'Excel R13 — Painel TV', 'manual', 6),
-  ('i8', 'Estrutura e suporte giratório de TV', 'Sala / Quarto', 'Ferragens', 1, 'conjunto', null, 'A confirmar', null, null, '', null, 'Dimensionamento e aprovação de abertura da parede pendentes.', 'Excel R13 — Painel TV', 'manual', 7),
-  ('i9', 'Mecanismo e ancoragem da cama dobrável', 'Quarto 2', 'Ferragens', 1, 'conjunto', null, 'A confirmar', null, null, '', null, 'Trava, apoios e estrutura a dimensionar.', 'Excel R13', 'manual', 8),
-  ('i10', 'Apoios da mesa e fixação das prateleiras', 'Quarto 2', 'Ferragens', 1, 'lote', null, 'A confirmar', null, null, '', null, 'Dimensionar reforços e suportes.', 'Excel R13', 'manual', 9),
-  ('i11', 'Dobradiças, corrediças, puxadores e demais ferragens', 'Geral', 'Ferragens', null, 'lote', null, 'A confirmar', null, null, '', null, 'Quantidades pendentes. Confirmar se já estão incluídas nos orçamentos de marcenaria para evitar duplicidade.', 'Excel R13', 'manual', 10),
-  ('i12', 'Telas para janelas de folha dupla', 'Geral', 'Esquadrias', 3, 'un.', null, 'A confirmar', null, null, '', null, 'Duas janelas 1,20 × 1,10 m; uma 1,50 × 1,10 m. Conferir vãos.', 'Apresentação R24', 'manual', 11),
-  ('i13', 'Box / caixilho preto', 'Banheiro', 'Esquadrias', 1, 'conjunto', null, 'A confirmar', null, null, '', null, '4 folhas de 23 cm × 1,90 m; trilhos embutidos no piso. Confirmar sistema e medidas finais.', 'Apresentação R24', 'manual', 12),
-  ('i14', 'Cuba inox 47 × 30 × 14 cm', 'Cozinha', 'Louças e metais', 1, 'un.', null, 'Cotado', 8056, null, '', null, 'Referência de preço exibida na proposta: R$ 80,56. Não representa compra.', 'Proposta original — slide 5', 'manual', 13),
-  ('i15', 'Pacote de 3 bancadas — orçamento 006.445', 'Geral', 'Bancadas', 1, 'lote', null, 'Cotado', 475000, null, '', null, 'Pia c/ balcão Preto São Gabriel R$ 2.405,13; balcão/tanque R$ 1.416,18; lavatório quartzo branco R$ 1.456,23. Total R$ 5.277,54; desconto R$ 527,54. Confirmar material final do lavatório; não duplicar valores por ambiente.', 'Orçamento 006.445 — 18/11/2026', 'manual', 14),
-  ('i16', 'Piso hexagonal', 'Geral', 'Revestimentos', 6, 'm²', null, 'A confirmar', null, null, '', null, 'Área informada na proposta, sem perdas; confirmar área adicional de parede e rejunte.', 'Apresentação R24', 'manual', 15),
-  ('i17', 'Piso vinílico', 'Geral', 'Revestimentos', 30, 'm²', null, 'A confirmar', null, null, '', null, 'Área informada na proposta, sem perdas.', 'Apresentação R24', 'manual', 16),
-  ('i18', 'Revestimento hexagonal de parede', 'Cozinha / Lavanderia', 'Revestimentos', null, 'm²', null, 'A confirmar', null, null, '', null, 'Conforme renders. Medir área real; não duplicar com piso.', 'Apresentação R24', 'manual', 17),
-  ('i19', 'Cortina de linho até o chão', 'Sala', 'Decoração', 1, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; medidas a conferir.', 'Apresentação R24', 'manual', 18),
-  ('i20', 'Cortina blackout', 'Quarto 2', 'Decoração', 1, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; medidas a conferir.', 'Apresentação R24', 'manual', 19),
-  ('i21', 'Quadros Gojo e Zoro', 'Quarto 2', 'Decoração', 2, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; dimensões a definir.', 'Apresentação R24', 'manual', 20)
+  ('i1', 'Marcenaria — Banheiro', 'Banheiro', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '34 peças; 2.8587 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 0),
+  ('i2', 'Marcenaria — Cozinha', 'Cozinha', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '75 peças; 17.1186 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 1),
+  ('i3', 'Marcenaria — Lavanderia', 'Lavanderia', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '18 peças; 6.0999 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 2),
+  ('i4', 'Marcenaria — Sala', 'Sala', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '16 peças; 14.2015 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 3),
+  ('i5', 'Marcenaria — Quarto', 'Quarto', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '120 peças; 28.4567 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 4),
+  ('i6', 'Marcenaria — Quarto 2', 'Quarto 2', 'Marcenaria', 1, 'lote', null, 'A confirmar', null, null, '', null, '8 peças; 5.9790 m² nominais. Validar medidas, ferragens e acabamentos; ver lista técnica. Não equivale a área de compra de chapas.', 'Excel R13', 'quotes', 5),
+  ('i7', 'Painel ripado dupla face', 'Sala / Quarto', 'Marcenaria', 1, 'conjunto', null, 'A confirmar', null, null, '', null, '1,53 × 1,13 m; 3,4578 m² brutos em duas faces; MDF 18 mm sugerido. Fora dos 74,7144 m². Estrutura e recortes a validar.', 'Excel R13 — Painel TV', 'quotes', 6),
+  ('i8', 'Estrutura e suporte giratório de TV', 'Sala / Quarto', 'Ferragens', 1, 'conjunto', null, 'A confirmar', null, null, '', null, 'Dimensionamento e aprovação de abertura da parede pendentes.', 'Excel R13 — Painel TV', 'quotes', 7),
+  ('i9', 'Mecanismo e ancoragem da cama dobrável', 'Quarto 2', 'Ferragens', 1, 'conjunto', null, 'A confirmar', null, null, '', null, 'Trava, apoios e estrutura a dimensionar.', 'Excel R13', 'quotes', 8),
+  ('i10', 'Apoios da mesa e fixação das prateleiras', 'Quarto 2', 'Ferragens', 1, 'lote', null, 'A confirmar', null, null, '', null, 'Dimensionar reforços e suportes.', 'Excel R13', 'quotes', 9),
+  ('i11', 'Dobradiças, corrediças, puxadores e demais ferragens', 'Geral', 'Ferragens', null, 'lote', null, 'A confirmar', null, null, '', null, 'Quantidades pendentes. Confirmar se já estão incluídas nos orçamentos de marcenaria para evitar duplicidade.', 'Excel R13', 'quotes', 10),
+  ('i12', 'Telas para janelas de folha dupla', 'Geral', 'Esquadrias', 3, 'un.', null, 'A confirmar', null, null, '', null, 'Duas janelas 1,20 × 1,10 m; uma 1,50 × 1,10 m. Conferir vãos.', 'Apresentação R24', 'quotes', 11),
+  ('i13', 'Box / caixilho preto', 'Banheiro', 'Esquadrias', 1, 'conjunto', null, 'A confirmar', null, null, '', null, '4 folhas de 23 cm × 1,90 m; trilhos embutidos no piso. Confirmar sistema e medidas finais.', 'Apresentação R24', 'quotes', 12),
+  ('i14', 'Cuba inox 47 × 30 × 14 cm', 'Cozinha', 'Louças e metais', 1, 'un.', null, 'Cotado', 8056, null, '', null, 'Referência de preço exibida na proposta: R$ 80,56. Não representa compra.', 'Proposta original — slide 5', 'quotes', 13),
+  ('i15', 'Pacote de 3 bancadas — orçamento 006.445', 'Geral', 'Bancadas', 1, 'lote', null, 'Cotado', 475000, null, '', null, 'Pia c/ balcão Preto São Gabriel R$ 2.405,13; balcão/tanque R$ 1.416,18; lavatório quartzo branco R$ 1.456,23. Total R$ 5.277,54; desconto R$ 527,54. Confirmar material final do lavatório; não duplicar valores por ambiente.', 'Orçamento 006.445 — 18/11/2026', 'quotes', 14),
+  ('i16', 'Piso hexagonal', 'Geral', 'Revestimentos', 6, 'm²', null, 'A confirmar', null, null, '', null, 'Área informada na proposta, sem perdas; confirmar área adicional de parede e rejunte.', 'Apresentação R24', 'quotes', 15),
+  ('i17', 'Piso vinílico', 'Geral', 'Revestimentos', 30, 'm²', null, 'A confirmar', null, null, '', null, 'Área informada na proposta, sem perdas.', 'Apresentação R24', 'quotes', 16),
+  ('i18', 'Revestimento hexagonal de parede', 'Cozinha / Lavanderia', 'Revestimentos', null, 'm²', null, 'A confirmar', null, null, '', null, 'Conforme renders. Medir área real; não duplicar com piso.', 'Apresentação R24', 'quotes', 17),
+  ('i19', 'Cortina de linho até o chão', 'Sala', 'Decoração', 1, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; medidas a conferir.', 'Apresentação R24', 'quotes', 18),
+  ('i20', 'Cortina blackout', 'Quarto 2', 'Decoração', 1, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; medidas a conferir.', 'Apresentação R24', 'quotes', 19),
+  ('i21', 'Quadros Gojo e Zoro', 'Quarto 2', 'Decoração', 2, 'un.', null, 'A confirmar', null, null, '', null, 'Conforme render; dimensões a definir.', 'Apresentação R24', 'quotes', 20)
 ) as v(id, name, ambient, category, planned_quantity, unit, bought_quantity, status, quote_cents, paid_cents, vendor, purchase_date, note, source, amount_mode, position)
 where not exists (select 1 from budget_items);
+
+-- Orçamentos iniciais (valores já cotados no protótipo), só se ainda não houver orçamentos.
+insert into quotes (budget_item_id, vendor, amount_cents, received_at, notes, is_selected)
+select * from (values
+  ('i14', 'Fornecedor não informado', 8056, null, 'Referência de preço exibida na proposta.', true),
+  ('i15', 'Fornecedor não informado', 475000, date '2026-11-18', 'Orçamento 006.445 — total R$ 5.277,54 com desconto de R$ 527,54.', true)
+) as v(budget_item_id, vendor, amount_cents, received_at, notes, is_selected)
+where not exists (select 1 from quotes)
+  and exists (select 1 from budget_items b where b.id = v.budget_item_id);
 
 insert into carpentry_specs (position, ambient, assembly, code, quantity, dim_a, dim_b, thickness_m, color, area, notes, validation) values
   (0, 'Banheiro', 'Gaveta maior', 'GM1', 1, 0.13, 0.62, 0.03, '', 0.0806, 'Borda com cava para puxador', 'Confirmar espessura'),

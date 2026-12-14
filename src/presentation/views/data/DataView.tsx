@@ -8,26 +8,27 @@ import { useDataView } from './useDataView';
 interface Props {
   itemCount: number;
   subItemCount: number;
+  quoteCount: number;
 }
 
 function ActionCard({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) {
   return (
     <article className="surface flex flex-col p-5 sm:p-6">
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-xl font-medium tracking-tight">{title}</h2>
       <div className="mt-1.5 flex-1 text-sm text-ink-muted">{children}</div>
       <div className="mt-5">{action}</div>
     </article>
   );
 }
 
-export function DataView({ itemCount, subItemCount }: Props) {
+export function DataView({ itemCount, subItemCount, quoteCount }: Props) {
   const v = useDataView();
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Dados e segurança"
-        description="Os registros ficam no banco de dados (Supabase) e são compartilhados entre os dois acessos. Exporte backups periódicos."
+        description="Os dados ficam no Supabase e são os mesmos para os dois acessos"
       />
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -35,7 +36,7 @@ export function DataView({ itemCount, subItemCount }: Props) {
           title="Backup JSON"
           action={<a href="/api/export/json" className="btn-primary w-full" download>Exportar backup JSON</a>}
         >
-          Cópia completa de {itemCount} itens e {subItemCount} sub-itens com links, pronta para reimportar.
+          Cópia completa de {itemCount} itens, {quoteCount} orçamentos e {subItemCount} links, pronta para reimportar.
         </ActionCard>
         <ActionCard
           title="Planilha CSV"
@@ -54,7 +55,7 @@ export function DataView({ itemCount, subItemCount }: Props) {
             </>
           }
         >
-          Aceita backups desta aplicação e também o <strong>backup JSON do protótipo antigo</strong> (versão 1).
+          Aceita backups desta aplicação (de qualquer versão) e também o <strong>backup JSON do protótipo antigo</strong>.
         </ActionCard>
       </div>
 

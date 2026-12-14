@@ -1,133 +1,75 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BudgetItemDTO, PurchasesOverviewDTO } from '@/application';
 import { PURCHASE_STATUSES } from '@/domain/enums/PurchaseStatus';
 import { recordAmbientAccessAction } from '@/presentation/actions/ambient.actions';
-import { toggleSubItemBoughtAction } from '@/presentation/actions/budget.actions';
-import { filterItems, filtersToSearch, type PurchaseFilters } from './purchasesFilters';
+import { FOCUS_OPTIONS, filterItems, filtersToSearch, groupByAmbient, type PurchaseFilters } from './purchasesFilters';
 
 export function usePurchasesView(overview: PurchasesOverviewDTO, initialFilters: PurchaseFilters) {
   const router = useRouter();
-  const [items, setItems] = useState<BudgetItemDTO[]>(overview.items);
   const [filters, setFilters] = useState<PurchaseFilters>(initialFilters);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState<BudgetItemDTO | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const [togglePending, setTogglePending] = useState<string | null>(null);
-  const [, startRefresh] = useTransition();
-  const lastRecorded = useRef<string>('');
+  const lastRecorded = useRef('');
 
-  // Mantém o estado local alinhado aos dados do servidor após cada router.refresh().
-  useEffect(() => setItems(overview.items), [overview.items]);
-
-  // Reflete os filtros na URL (link compartilhável) sem refazer a renderização no servidor.
+  // Filtros refletidos na URL (link compartilhável) sem nova renderização no servidor.
   useEffect(() => {
-    const url = `/compras${filtersToSearch(filters)}`;
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(null, '', `/compras${filtersToSearch(filters)}`);
   }, [filters]);
 
-  const recordAmbient = useCallback((ambient: string) => {
-    if (!ambient) return;
-    lastRecorded.current = ambient;
-    void recordAmbientAccessAction(ambient);
+  // Filtrar por ambiente conta como acesso (aparece em "Últimos locais").
+  useEffect(() => {
+    if (filters.amb && filters.amb !== lastRecorded.current) {
+      lastRecorded.current = filters.amb;
+      void recordAmbientAccessAction(filters.amb);
+    }
+  }, [filters.amb]);
+
+  const shown = useMemo(() => filterItems(overview.items, filters), [overview.items, filters]);
+  const groups = useMemo(() => groupByAmbient(shown, overview.ambients), [shown, overview.ambients]);
+
+  /** Contagem por ambiente (respeitando busca/situação/foco) para os chips. */
+  const ambientCounts = useMemo(() => {
+    const base = filterItems(overview.items, { ...filters, amb: '' });
+    return overview.ambients.map((a) => ({ ambient: a, count: base.filter((i) => i.ambient === a).length }));
+  }, [overview, filters]);
+
+  const focusCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        FOCUS_OPTIONS.map((o) => [o.id, filterItems(overview.items, { ...filters, focus: o.id }).length]),
+      ) as Record<string, number>,
+    [overview.items, filters],
+  );
+
+  const set = useCallback(<K extends keyof PurchaseFilters>(key: K, value: PurchaseFilters[K]) => {
+    setFilters((f) => ({ ...f, [key]: value }));
   }, []);
 
-  // Registra o ambiente filtrado (inclusive quando a página abre via atalho do dashboard).
-  useEffect(() => {
-    if (filters.amb && filters.amb !== lastRecorded.current) recordAmbient(filters.amb);
-  }, [filters.amb, recordAmbient]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  const shown = useMemo(() => filterItems(items, filters), [items, filters]);
-  const categories = useMemo(
-    () => [...new Set(items.map((i) => i.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    [items],
-  );
-  const ambients = useMemo(
-    () => [...new Set(items.map((i) => i.ambient))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    [items],
-  );
-
-  const refresh = () => startRefresh(() => router.refresh());
-
-  const openEditor = (item: BudgetItemDTO | null) => {
-    setEditing(item);
-    setModalOpen(true);
-    if (item) recordAmbient(item.ambient);
-  };
-
-  const closeEditor = useCallback(() => setModalOpen(false), []);
-
-  const onSaved = (saved: BudgetItemDTO, created: boolean) => {
-    setItems((list) => (created ? [...list, saved] : list.map((i) => (i.id === saved.id ? saved : i))));
-    setModalOpen(false);
-    lastRecorded.current = saved.ambient;
-    setToast(created ? 'Item criado.' : 'Alterações salvas.');
-    refresh();
-  };
-
-  const onDeleted = (id: string) => {
-    setItems((list) => list.filter((i) => i.id !== id));
-    setModalOpen(false);
-    setToast('Item excluído.');
-    refresh();
-  };
-
-  const toggleExpanded = (id: string) =>
-    setExpanded((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  /** Marca sub-item como comprado com atualização otimista. */
-  const toggleSubItem = async (item: BudgetItemDTO, subId: string, isBought: boolean) => {
-    setTogglePending(subId);
-    const previous = items;
-    setItems((list) =>
-      list.map((i) =>
-        i.id === item.id ? { ...i, subItems: i.subItems.map((s) => (s.id === subId ? { ...s, isBought } : s)) } : i,
-      ),
-    );
-    const res = await toggleSubItemBoughtAction(item.id, subId, isBought);
-    setTogglePending(null);
-    if (!res.ok) {
-      setItems(previous);
-      setToast(res.error);
-      return;
-    }
-    setItems((list) => list.map((i) => (i.id === res.data.id ? res.data : i)));
-    refresh();
-  };
-
   return {
-    items,
-    shown,
-    summary: overview.summary,
+    overview,
     filters,
-    setQuery: (q: string) => setFilters((f) => ({ ...f, q })),
-    setAmbient: (amb: string) => setFilters((f) => ({ ...f, amb })),
-    setStatus: (status: PurchaseFilters['status']) => setFilters((f) => ({ ...f, status })),
-    clearFilters: () => setFilters({ q: '', amb: '', status: '' }),
-    hasFilters: !!(filters.q || filters.amb || filters.status),
-    ambients,
-    categories,
+    setQuery: (q: string) => set('q', q),
+    setAmbient: (amb: string) => set('amb', filters.amb === amb ? '' : amb),
+    setStatus: (s: PurchaseFilters['status']) => set('status', s),
+    setFocus: (f: PurchaseFilters['focus']) => set('focus', f),
+    clearFilters: () => setFilters({ q: '', amb: '', status: '', focus: '' }),
+    hasFilters: !!(filters.q || filters.amb || filters.status || filters.focus),
+    shown,
+    groups,
+    ambientCounts,
+    focusOptions: FOCUS_OPTIONS,
+    focusCounts,
     statuses: PURCHASE_STATUSES,
-    expanded,
-    toggleExpanded,
-    toggleSubItem,
-    togglePending,
-    modal: { open: modalOpen, item: editing, close: closeEditor, onSaved, onDeleted },
-    openEditor,
-    toast,
+    modal: {
+      open: modalOpen,
+      show: () => setModalOpen(true),
+      close: () => setModalOpen(false),
+      onSaved: (item: BudgetItemDTO) => {
+        setModalOpen(false);
+        router.push(`/compras/${encodeURIComponent(item.id)}`);
+      },
+    },
   };
 }

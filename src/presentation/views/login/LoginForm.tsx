@@ -9,7 +9,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form action={f.formAction} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-[28px] font-semibold tracking-tight">Entrar</h2>
+        <h2 className="text-[28px] font-medium tracking-tight">Entrar</h2>
         <p className="text-sm text-ink-muted">Acesso restrito aos responsáveis pela reforma.</p>
       </div>
 

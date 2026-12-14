@@ -4,7 +4,7 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
   return (
     <div className="surface mx-auto mt-10 max-w-lg p-8 text-center">
       <p className="eyebrow">Algo deu errado</p>
-      <h1 className="mt-2 text-3xl font-semibold">Não foi possível carregar esta página</h1>
+      <h1 className="mt-2 text-3xl font-medium">Não foi possível carregar esta página</h1>
       <p className="mt-2 text-sm text-ink-muted">
         Verifique sua conexão. Se o problema continuar, confira as variáveis de ambiente do banco na Vercel.
       </p>
