@@ -28,7 +28,7 @@ export function DashboardView({ user, overview, recent }: Props) {
     <div className="space-y-7">
       <PageHeader
         title="Visão geral"
-        description={`${user.firstName}, este é o resumo de ${currentMonthLabel()}: o que já foi orçado e pago e o que falta decidir`}
+        description={`Resumo de ${currentMonthLabel()}`}
         actions={<Link href="/compras" className="btn-primary">Ver compras</Link>}
       />
       <SummaryKpis summary={overview.summary} />

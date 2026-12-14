@@ -28,7 +28,7 @@ export function DataView({ itemCount, subItemCount, quoteCount }: Props) {
     <div className="space-y-6">
       <PageHeader
         title="Dados e segurança"
-        description="Os registros ficam no banco de dados (Supabase) e são compartilhados entre os dois acessos. Exporte backups periódicos."
+        description="Os dados ficam no Supabase e são os mesmos para os dois acessos"
       />
 
       <div className="grid gap-4 md:grid-cols-3">

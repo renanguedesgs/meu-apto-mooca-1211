@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 
 export interface PageHeaderProps {
-  eyebrow?: string;
   title: string;
+  /** Uma linha curta opcional abaixo do título. */
   description?: ReactNode;
+  /** Botões à direita, na mesma linha do título. */
   actions?: ReactNode;
 }
-
-export const DEFAULT_EYEBROW = 'Apto Mooca 1211 · reforma';

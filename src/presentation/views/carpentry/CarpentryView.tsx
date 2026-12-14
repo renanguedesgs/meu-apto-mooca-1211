@@ -14,8 +14,7 @@ export function CarpentryView({ overview }: { overview: CarpentryOverviewDTO }) 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Referência técnica · lista R13"
-        title="Marcenaria"
+        title="Marcenaria R13"
         description={`${t.pieces} peças e ${num(t.area)} m² em ${t.rows} linhas da R13`}
       />
 

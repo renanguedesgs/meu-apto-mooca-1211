@@ -99,7 +99,6 @@ export function PurchasesView({ overview, initialFilters }: { overview: Purchase
     <div className="space-y-6">
       <PageHeader
         title="Compras"
-        description="Cada cômodo com seus itens. Toque num item para ver e comparar os orçamentos"
         actions={<button type="button" className="btn-primary" onClick={v.modal.show}>+ Novo item</button>}
       />
       <SummaryStrip summary={overview.summary} />
@@ -118,19 +117,20 @@ export function PurchasesView({ overview, initialFilters }: { overview: Purchase
       ) : (
         v.groups.map((g) => (
           <section key={g.ambient} className="surface overflow-hidden" aria-labelledby={`amb-${g.ambient}`}>
-            <header className="relative flex h-28 items-end sm:h-32">
-              <div className="absolute inset-0"><AmbientIllustration ambient={g.ambient} /></div>
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/25 to-transparent" />
-              <div className="relative flex w-full flex-wrap items-end justify-between gap-2 p-4 text-white sm:px-6">
-                <div>
-                  <h2 id={`amb-${g.ambient}`} className="font-display text-2xl font-medium text-white">{g.ambient}</h2>
-                  <p className="text-xs text-white/80">{plural(g.items.length, 'item', 'itens')} • {g.done}/{g.active} comprados</p>
-                </div>
-                <dl className="num flex gap-4 text-right text-xs">
-                  <div><dt className="text-white/70">Orçado</dt><dd className="text-sm font-semibold">{brl(g.quoted)}</dd></div>
-                  <div><dt className="text-white/70">Pago</dt><dd className="text-sm font-semibold">{brl(g.paid)}</dd></div>
+            <header className="flex items-center gap-4 border-b border-line-soft p-3 sm:p-4">
+              <div className="h-[72px] w-28 shrink-0 overflow-hidden rounded-xl sm:h-24 sm:w-40"><AmbientIllustration ambient={g.ambient} /></div>
+              <div className="min-w-0 flex-1">
+                <h2 id={`amb-${g.ambient}`} className="truncate text-[22px] leading-tight">{g.ambient}</h2>
+                <p className="text-xs text-ink-muted">{plural(g.items.length, 'item', 'itens')} • {g.done}/{g.active} comprados</p>
+                <dl className="num mt-1.5 flex gap-4 text-xs sm:hidden">
+                  <div><dt className="inline text-ink-muted">Orçado </dt><dd className="inline font-medium">{brl(g.quoted)}</dd></div>
+                  <div><dt className="inline text-ink-muted">Pago </dt><dd className="inline font-medium">{brl(g.paid)}</dd></div>
                 </dl>
               </div>
+              <dl className="num hidden gap-6 text-right sm:flex">
+                <div><dt className="text-xs text-ink-muted">Orçado</dt><dd className="text-lg font-medium">{brl(g.quoted)}</dd></div>
+                <div><dt className="text-xs text-ink-muted">Pago</dt><dd className="text-lg font-medium">{brl(g.paid)}</dd></div>
+              </dl>
             </header>
             <div className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
               {g.items.map((i) => <ItemCard key={i.id} item={i} />)}
