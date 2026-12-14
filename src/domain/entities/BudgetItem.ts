@@ -2,12 +2,17 @@ import { PurchaseStatus, type PurchaseStatus as Status } from '../enums/Purchase
 import { DomainError } from '../shared/DomainError';
 import { Money } from '../value-objects/Money';
 import { PurchaseSubItem } from './PurchaseSubItem';
+import { Quote } from './Quote';
 
 /**
- * manual → orçado/pago digitados pelo usuário (comportamento do protótipo).
- * auto   → orçado = Σ totais dos sub-itens com preço; pago = Σ totais dos sub-itens marcados como comprados.
+ * De onde vem o valor "Orçado" do item:
+ * - quotes  → orçamento escolhido; se nenhum foi escolhido, o menor orçamento recebido (padrão)
+ * - auto    → Σ sub-itens com preço (e "Já pago" = Σ sub-itens comprados)
+ * - manual  → digitado pelo usuário (comportamento do protótipo)
  */
-export type AmountMode = 'manual' | 'auto';
+export type AmountMode = 'quotes' | 'auto' | 'manual';
+
+export const AMOUNT_MODES: readonly AmountMode[] = ['quotes', 'auto', 'manual'];
 
 export interface BudgetItemProps {
   id: string;
@@ -21,16 +26,17 @@ export interface BudgetItemProps {
   quote: Money | null;
   paid: Money | null;
   vendor: string;
-  purchaseDate: string; // ISO yyyy-mm-dd ou ''
+  purchaseDate: string; // yyyy-mm-dd ou ''
   note: string;
   source: string;
   amountMode: AmountMode;
   subItems: PurchaseSubItem[];
+  quotes: Quote[];
   position: number;
   updatedAt: Date | null;
 }
 
-const MAX_SUB_ITEMS = 100;
+const MAX_CHILDREN = 100;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function assertQuantity(value: number | null, label: string, field: string): void {
@@ -41,7 +47,7 @@ function assertQuantity(value: number | null, label: string, field: string): voi
 }
 
 /**
- * Agregado raiz: um item ou lote de compra da reforma, com seus sub-itens (links de compra).
+ * Agregado raiz: um item ou lote de compra da reforma, com seus orçamentos e sub-itens (links).
  */
 export class BudgetItem {
   private constructor(private readonly props: BudgetItemProps) {}
@@ -68,13 +74,16 @@ export class BudgetItem {
     if (props.purchaseDate && !DATE_RE.test(props.purchaseDate)) {
       throw new DomainError('Data da compra inválida.', 'purchaseDate');
     }
-    if (props.subItems.length > MAX_SUB_ITEMS) {
-      throw new DomainError(`Máximo de ${MAX_SUB_ITEMS} sub-itens por agrupamento.`, 'subItems');
-    }
+    if (props.subItems.length > MAX_CHILDREN) throw new DomainError(`Máximo de ${MAX_CHILDREN} links por item.`, 'subItems');
+    if (props.quotes.length > MAX_CHILDREN) throw new DomainError(`Máximo de ${MAX_CHILDREN} orçamentos por item.`, 'quotes');
     if (props.amountMode === 'auto' && props.subItems.length === 0) {
-      throw new DomainError('O modo automático exige pelo menos um sub-item. Use o modo manual.', 'amountMode');
+      throw new DomainError('Para somar os sub-itens, adicione pelo menos um link com preço.', 'amountMode');
+    }
+    if (props.quotes.filter((q) => q.isSelected).length > 1) {
+      throw new DomainError('Apenas um orçamento pode ser o escolhido.', 'quotes');
     }
     props.subItems = props.subItems.map((s, i) => s.withPosition(i));
+    props.quotes = props.quotes.map((q, i) => q.withPosition(i));
     return new BudgetItem(BudgetItem.applyAmountMode(props));
   }
 
@@ -93,16 +102,27 @@ export class BudgetItem {
     }
   }
 
-  /** No modo automático, orçado/pago passam a ser derivados dos sub-itens. */
+  /** Deriva "Orçado" (e, no modo auto, "Já pago"; no modo quotes, o fornecedor) da fonte escolhida. */
   private static applyAmountMode(props: BudgetItemProps): BudgetItemProps {
-    if (props.amountMode !== 'auto') return props;
-    const priced = props.subItems.filter((s) => s.total !== null);
-    const boughtPriced = priced.filter((s) => s.isBought);
-    return {
-      ...props,
-      quote: priced.length ? Money.sum(priced.map((s) => s.total)) : null,
-      paid: boughtPriced.length ? Money.sum(boughtPriced.map((s) => s.total)) : null,
-    };
+    if (props.amountMode === 'auto') {
+      const priced = props.subItems.filter((s) => s.total !== null);
+      const boughtPriced = priced.filter((s) => s.isBought);
+      return {
+        ...props,
+        quote: priced.length ? Money.sum(priced.map((s) => s.total)) : null,
+        paid: boughtPriced.length ? Money.sum(boughtPriced.map((s) => s.total)) : null,
+      };
+    }
+    if (props.amountMode === 'quotes') {
+      const reference = props.quotes.find((q) => q.isSelected) ?? Quote.cheapest(props.quotes);
+      const selected = props.quotes.find((q) => q.isSelected);
+      return {
+        ...props,
+        quote: reference ? reference.amount : null,
+        vendor: selected ? selected.vendor : props.vendor,
+      };
+    }
+    return props;
   }
 
   get id() { return this.props.id; }
@@ -121,11 +141,16 @@ export class BudgetItem {
   get source() { return this.props.source; }
   get amountMode() { return this.props.amountMode; }
   get subItems(): readonly PurchaseSubItem[] { return this.props.subItems; }
+  get quotes(): readonly Quote[] { return this.props.quotes; }
   get position() { return this.props.position; }
   get updatedAt() { return this.props.updatedAt; }
 
   get isActive(): boolean {
     return this.props.status !== PurchaseStatus.NotApplicable;
+  }
+
+  get selectedQuote(): Quote | null {
+    return this.props.quotes.find((q) => q.isSelected) ?? null;
   }
 
   /** Saldo a pagar do item: max(0, orçado − pago). null quando não há orçamento. */
@@ -137,34 +162,87 @@ export class BudgetItem {
     return this.props.subItems.filter((s) => s.isBought).length;
   }
 
+  /* ── Comportamentos do agregado ───────────────────────────────────────── */
+
+  private with(patch: Partial<BudgetItemProps>): BudgetItem {
+    return BudgetItem.create({ ...this.props, ...patch, updatedAt: new Date() });
+  }
+
+  /** Atualiza os dados do item preservando orçamentos e links. */
+  updateDetails(
+    patch: Omit<BudgetItemProps, 'id' | 'subItems' | 'quotes' | 'position' | 'updatedAt'>,
+  ): BudgetItem {
+    return this.with(patch);
+  }
+
+  /**
+   * Adiciona um orçamento. Se o item ainda estava "A confirmar" ou "Falta comprar",
+   * passa automaticamente para "Cotado".
+   */
+  addQuote(quote: Quote): BudgetItem {
+    const status =
+      this.props.status === PurchaseStatus.ToConfirm || this.props.status === PurchaseStatus.ToBuy
+        ? PurchaseStatus.Quoted
+        : this.props.status;
+    const quotes = quote.isSelected ? this.props.quotes.map((q) => q.withSelected(false)) : this.props.quotes;
+    return this.with({ quotes: [...quotes, quote], status });
+  }
+
+  replaceQuote(quote: Quote): BudgetItem {
+    this.assertHasQuote(quote.id);
+    const quotes = this.props.quotes.map((q) =>
+      q.id === quote.id ? quote : quote.isSelected ? q.withSelected(false) : q,
+    );
+    return this.with({ quotes });
+  }
+
+  removeQuote(quoteId: string): BudgetItem {
+    this.assertHasQuote(quoteId);
+    return this.with({ quotes: this.props.quotes.filter((q) => q.id !== quoteId) });
+  }
+
+  /** Escolhe um orçamento (ou nenhum, com null). O valor orçado e o fornecedor passam a ser os dele. */
+  selectQuote(quoteId: string | null): BudgetItem {
+    if (quoteId !== null) this.assertHasQuote(quoteId);
+    const quotes = this.props.quotes.map((q) => q.withSelected(q.id === quoteId));
+    return this.with({ quotes, amountMode: quoteId !== null ? 'quotes' : this.props.amountMode });
+  }
+
+  addSubItem(subItem: PurchaseSubItem): BudgetItem {
+    return this.with({ subItems: [...this.props.subItems, subItem] });
+  }
+
+  replaceSubItem(subItem: PurchaseSubItem): BudgetItem {
+    this.assertHasSubItem(subItem.id);
+    return this.with({ subItems: this.props.subItems.map((s) => (s.id === subItem.id ? subItem : s)) });
+  }
+
+  removeSubItem(subItemId: string): BudgetItem {
+    this.assertHasSubItem(subItemId);
+    const subItems = this.props.subItems.filter((s) => s.id !== subItemId);
+    const amountMode = this.props.amountMode === 'auto' && subItems.length === 0 ? 'quotes' : this.props.amountMode;
+    return this.with({ subItems, amountMode });
+  }
+
   /** Marca/desmarca um sub-item como comprado, recalculando valores no modo automático. */
   toggleSubItemBought(subItemId: string, isBought: boolean): BudgetItem {
-    if (!this.props.subItems.some((s) => s.id === subItemId)) {
-      throw new DomainError('Sub-item não encontrado.');
-    }
+    this.assertHasSubItem(subItemId);
     return BudgetItem.restore({
       ...this.props,
+      updatedAt: new Date(),
       subItems: this.props.subItems.map((s) => (s.id === subItemId ? s.withBought(isBought) : s)),
     });
   }
 
-  matches(query: string): boolean {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return [
-      this.props.name,
-      this.props.ambient,
-      this.props.category,
-      this.props.vendor,
-      this.props.note,
-      ...this.props.subItems.map((s) => s.name),
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(q);
+  private assertHasQuote(id: string): void {
+    if (!this.props.quotes.some((q) => q.id === id)) throw new DomainError('Orçamento não encontrado.');
+  }
+
+  private assertHasSubItem(id: string): void {
+    if (!this.props.subItems.some((s) => s.id === id)) throw new DomainError('Sub-item não encontrado.');
   }
 
   toProps(): BudgetItemProps {
-    return { ...this.props, subItems: [...this.props.subItems] };
+    return { ...this.props, subItems: [...this.props.subItems], quotes: [...this.props.quotes] };
   }
 }

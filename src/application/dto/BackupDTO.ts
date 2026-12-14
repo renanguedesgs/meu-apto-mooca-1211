@@ -13,6 +13,22 @@ export interface BackupSubItem {
   isBought: boolean;
 }
 
+export interface BackupQuote {
+  id?: string;
+  vendor: string;
+  contact: string;
+  url: string | null;
+  amount: number;
+  shippingIncluded: boolean;
+  installationIncluded: boolean;
+  leadTimeDays: number | null;
+  paymentTerms: string;
+  validUntil: string;
+  receivedAt: string;
+  notes: string;
+  isSelected: boolean;
+}
+
 export interface BackupItem {
   id: string;
   amb: string;
@@ -30,10 +46,11 @@ export interface BackupItem {
   source: string;
   amountMode?: AmountMode;
   subItems?: BackupSubItem[];
+  quotes?: BackupQuote[];
 }
 
-export interface BackupFileV2 {
-  version: 2;
+export interface BackupFileV3 {
+  version: 3;
   app: 'mooca-1211-compras';
   exportedAt: string;
   items: BackupItem[];

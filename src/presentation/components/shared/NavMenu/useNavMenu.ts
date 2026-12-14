@@ -1,31 +1,38 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { logoutAction } from '@/presentation/actions/auth.actions';
 import { isActivePath, NAV_ITEMS } from './navItems';
 
 export function useNavMenu() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [loggingOut, startLogout] = useTransition();
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Fecha o menu mobile ao navegar.
-  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => setUserMenuOpen(false), [pathname]);
 
-  // Trava o scroll do fundo com o menu mobile aberto.
+  // Fecha o menu do usuário ao clicar fora ou apertar Esc.
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
+    if (!userMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
     };
-  }, [mobileOpen]);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setUserMenuOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [userMenuOpen]);
 
   return {
     items: NAV_ITEMS.map((item) => ({ ...item, active: isActivePath(pathname, item.href) })),
-    mobileOpen,
-    toggleMobile: () => setMobileOpen((v) => !v),
-    closeMobile: () => setMobileOpen(false),
+    userMenuOpen,
+    toggleUserMenu: () => setUserMenuOpen((v) => !v),
+    menuRef,
     loggingOut,
     logout: () => startLogout(() => logoutAction()),
   };

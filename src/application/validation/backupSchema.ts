@@ -13,6 +13,22 @@ const backupSubItemSchema = z.object({
   isBought: z.boolean(),
 });
 
+const backupQuoteSchema = z.object({
+  id: z.string().max(64).optional(),
+  vendor: z.string().min(1).max(120),
+  contact: optText(120),
+  url: z.string().max(2048).nullable().optional().default(null),
+  amount: z.number().finite().min(0),
+  shippingIncluded: z.boolean().optional().default(false),
+  installationIncluded: z.boolean().optional().default(false),
+  leadTimeDays: z.number().int().min(0).max(3650).nullable().optional().default(null),
+  paymentTerms: optText(200),
+  validUntil: optText(10),
+  receivedAt: optText(10),
+  notes: optText(2000),
+  isSelected: z.boolean().optional().default(false),
+});
+
 /**
  * Mesmas regras do importador do protótipo (id/name/amb string, status válido,
  * paid/quote/qty/bought nulos ou números finitos ≥ 0, ids únicos), mais os campos novos.
@@ -32,13 +48,14 @@ const backupItemSchema = z.object({
   date: optText(10),
   note: optText(4000),
   source: optText(500),
-  amountMode: z.enum(['manual', 'auto']).optional().default('manual'),
+  amountMode: z.enum(['manual', 'auto', 'quotes']).optional().default('manual'),
   subItems: z.array(backupSubItemSchema).max(100).optional().default([]),
+  quotes: z.array(backupQuoteSchema).max(100).optional().default([]),
 });
 
 export const backupFileSchema = z
   .object({
-    version: z.union([z.literal(1), z.literal(2)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     items: z.array(backupItemSchema).max(5000),
   })
   .refine((d) => new Set(d.items.map((i) => i.id)).size === d.items.length, {

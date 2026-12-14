@@ -7,4 +7,4 @@ export interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-export const DEFAULT_EYEBROW = 'APT MOOCA 1211 • PLANEJAMENTO DA REFORMA';
+export const DEFAULT_EYEBROW = 'Apto Mooca 1211 · reforma';

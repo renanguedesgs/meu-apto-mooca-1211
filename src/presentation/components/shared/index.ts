@@ -8,3 +8,7 @@ export { PageHeader } from './PageHeader';
 export { ConfirmModal } from './ConfirmModal';
 export { BudgetItemModal } from './BudgetItemModal';
 export { RecentAmbientsCard } from './RecentAmbientsCard';
+export { AmbientIllustration } from './AmbientIllustration';
+export { ModalShell, ModalTabs } from './ModalShell';
+export { QuoteModal } from './QuoteModal';
+export { SubItemModal } from './SubItemModal';

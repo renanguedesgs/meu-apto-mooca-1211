@@ -5,7 +5,7 @@ import { ApplicationError, MAX_BACKUP_BYTES, type ActionResult } from '@/applica
 import { container } from '@/infrastructure/container';
 import { runAuthed } from './runAction';
 
-export async function importBackupAction(formData: FormData): Promise<ActionResult<{ imported: number; subItems: number }>> {
+export async function importBackupAction(formData: FormData): Promise<ActionResult<{ imported: number; subItems: number; quotes: number }>> {
   const result = await runAuthed(async (user) => {
     const file = formData.get('file');
     if (!(file instanceof File) || file.size === 0) {

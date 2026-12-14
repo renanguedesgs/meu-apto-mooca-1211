@@ -44,7 +44,7 @@ export function useDataView() {
         return;
       }
       setFile(null);
-      setSuccess(`Backup importado: ${res.data.imported} itens e ${res.data.subItems} sub-itens.`);
+      setSuccess(`Backup importado: ${res.data.imported} itens, ${res.data.quotes} orçamentos e ${res.data.subItems} links.`);
       router.refresh();
     });
   };

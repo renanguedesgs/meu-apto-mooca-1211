@@ -3,6 +3,7 @@ import {
   BudgetItem,
   Money,
   PurchaseSubItem,
+  Quote,
   Url,
   isPurchaseStatus,
   type BudgetItemRepository,
@@ -39,9 +40,27 @@ interface SubRow {
   position: number;
 }
 
+interface QuoteRow {
+  id: string;
+  budget_item_id: string;
+  vendor: string;
+  contact: string;
+  url: string | null;
+  amount_cents: number;
+  shipping_included: boolean;
+  installation_included: boolean;
+  lead_time_days: number | null;
+  payment_terms: string;
+  valid_until: string | null;
+  received_at: string | null;
+  notes: string;
+  is_selected: boolean;
+  position: number;
+}
+
 const money = (c: number | null) => (c === null ? null : Money.fromCents(c));
 
-function toDomain(row: ItemRow, subs: SubRow[]): BudgetItem {
+function toDomain(row: ItemRow, subs: SubRow[], quotes: QuoteRow[]): BudgetItem {
   return BudgetItem.restore({
     id: row.id,
     name: row.name,
@@ -57,7 +76,25 @@ function toDomain(row: ItemRow, subs: SubRow[]): BudgetItem {
     purchaseDate: row.purchase_date ?? '',
     note: row.note,
     source: row.source,
-    amountMode: row.amount_mode === 'auto' ? 'auto' : 'manual',
+    amountMode: row.amount_mode === 'auto' ? 'auto' : row.amount_mode === 'manual' ? 'manual' : 'quotes',
+    quotes: quotes.map((q) =>
+      Quote.restore({
+        id: q.id,
+        vendor: q.vendor,
+        contact: q.contact,
+        url: q.url ? Url.create(q.url) : null,
+        amount: Money.fromCents(q.amount_cents),
+        shippingIncluded: q.shipping_included,
+        installationIncluded: q.installation_included,
+        leadTimeDays: q.lead_time_days,
+        paymentTerms: q.payment_terms,
+        validUntil: q.valid_until ?? '',
+        receivedAt: q.received_at ?? '',
+        notes: q.notes,
+        isSelected: q.is_selected,
+        position: q.position,
+      }),
+    ),
     position: row.position,
     updatedAt: row.updated_at,
     subItems: subs.map((s) =>
@@ -109,6 +146,36 @@ function toSubRows(i: BudgetItem) {
   }));
 }
 
+function toQuoteRows(i: BudgetItem) {
+  return i.quotes.map((q, idx) => ({
+    id: q.id,
+    budget_item_id: i.id,
+    vendor: q.vendor,
+    contact: q.contact,
+    url: q.url?.value ?? null,
+    amount_cents: q.amount.cents,
+    shipping_included: q.shippingIncluded,
+    installation_included: q.installationIncluded,
+    lead_time_days: q.leadTimeDays,
+    payment_terms: q.paymentTerms,
+    valid_until: q.validUntil || null,
+    received_at: q.receivedAt || null,
+    notes: q.notes,
+    is_selected: q.isSelected,
+    position: idx,
+  }));
+}
+
+function groupBy<T extends { budget_item_id: string }>(rows: T[]): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const r of rows) {
+    const list = m.get(r.budget_item_id) ?? [];
+    list.push(r);
+    m.set(r.budget_item_id, list);
+  }
+  return m;
+}
+
 const ITEM_COLUMNS = [
   'id', 'name', 'ambient', 'category', 'planned_quantity', 'unit', 'bought_quantity', 'status',
   'quote_cents', 'paid_cents', 'vendor', 'purchase_date', 'note', 'source', 'amount_mode', 'position', 'updated_by',
@@ -128,13 +195,15 @@ export class PgBudgetItemRepository implements BudgetItemRepository {
         select id::text as id, budget_item_id, name, url, quantity, unit_price_cents, is_bought, position
         from purchase_sub_items order by budget_item_id, position`,
     ]);
-    const byItem = new Map<string, SubRow[]>();
-    for (const s of subs) {
-      const list = byItem.get(s.budget_item_id) ?? [];
-      list.push(s);
-      byItem.set(s.budget_item_id, list);
-    }
-    return items.map((r) => toDomain(r, byItem.get(r.id) ?? []));
+    // Consulta sequencial: segura também com o pooler em modo transação.
+    const quotes = await this.sql<QuoteRow[]>`
+      select id::text as id, budget_item_id, vendor, contact, url, amount_cents, shipping_included,
+               installation_included, lead_time_days, payment_terms, valid_until::text as valid_until,
+               received_at::text as received_at, notes, is_selected, position
+        from quotes order by budget_item_id, position`;
+    const subsBy = groupBy(subs);
+    const quotesBy = groupBy(quotes);
+    return items.map((r) => toDomain(r, subsBy.get(r.id) ?? [], quotesBy.get(r.id) ?? []));
   }
 
   async findById(id: string): Promise<BudgetItem | null> {
@@ -149,12 +218,19 @@ export class PgBudgetItemRepository implements BudgetItemRepository {
         from purchase_sub_items where budget_item_id = ${id} order by position`,
     ]);
     const row = rows[0];
-    return row ? toDomain(row, subs) : null;
+    if (!row) return null;
+    const quotes = await this.sql<QuoteRow[]>`
+      select id::text as id, budget_item_id, vendor, contact, url, amount_cents, shipping_included,
+               installation_included, lead_time_days, payment_terms, valid_until::text as valid_until,
+               received_at::text as received_at, notes, is_selected, position
+        from quotes where budget_item_id = ${id} order by position`;
+    return toDomain(row, subs, quotes);
   }
 
   async save(item: BudgetItem, userId: string): Promise<void> {
     const row = toItemRow(item, userId);
     const subRows = toSubRows(item);
+    const quoteRows = toQuoteRows(item);
     await this.sql.begin(async (tx) => {
       await tx`
         insert into budget_items ${tx(row, ...ITEM_COLUMNS)}
@@ -168,6 +244,8 @@ export class PgBudgetItemRepository implements BudgetItemRepository {
           updated_by = excluded.updated_by, updated_at = now()`;
       await tx`delete from purchase_sub_items where budget_item_id = ${item.id}`;
       if (subRows.length) await tx`insert into purchase_sub_items ${tx(subRows)}`;
+      await tx`delete from quotes where budget_item_id = ${item.id}`;
+      if (quoteRows.length) await tx`insert into quotes ${tx(quoteRows)}`;
     });
   }
 
@@ -179,6 +257,7 @@ export class PgBudgetItemRepository implements BudgetItemRepository {
   async replaceAll(items: readonly BudgetItem[], userId: string): Promise<void> {
     const rows = items.map((i) => toItemRow(i, userId));
     const subRows = items.flatMap(toSubRows);
+    const quoteRows = items.flatMap(toQuoteRows);
     await this.sql.begin(async (tx) => {
       await tx`delete from budget_items`;
       // Inserção em lotes para respeitar o limite de parâmetros do PostgreSQL.
@@ -187,6 +266,9 @@ export class PgBudgetItemRepository implements BudgetItemRepository {
       }
       for (let i = 0; i < subRows.length; i += 1000) {
         await tx`insert into purchase_sub_items ${tx(subRows.slice(i, i + 1000))}`;
+      }
+      for (let i = 0; i < quoteRows.length; i += 500) {
+        await tx`insert into quotes ${tx(quoteRows.slice(i, i + 500))}`;
       }
     });
   }

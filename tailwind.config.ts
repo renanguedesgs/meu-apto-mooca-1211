@@ -23,6 +23,7 @@ const config: Config = {
         lift: '0 2px 4px rgba(36,36,33,.05), 0 18px 40px -12px rgba(36,36,33,.22)',
       },
       borderRadius: { xl2: '1.125rem' },
+      transitionTimingFunction: { 'out-soft': 'cubic-bezier(0.22, 1, 0.36, 1)' },
       keyframes: {
         shimmer: { '100%': { transform: 'translateX(100%)' } },
         'fade-up': { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },

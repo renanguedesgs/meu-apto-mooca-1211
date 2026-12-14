@@ -1,243 +1,120 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import type { BudgetItemDTO, BudgetItemInput } from '@/application';
 import { BudgetItem } from '@/domain/entities/BudgetItem';
-import { PURCHASE_STATUSES, type PurchaseStatus } from '@/domain/enums/PurchaseStatus';
+import { PURCHASE_STATUSES } from '@/domain/enums/PurchaseStatus';
 import { DomainError } from '@/domain/shared/DomainError';
 import { Money } from '@/domain/value-objects/Money';
-import { Url } from '@/domain/value-objects/Url';
-import { deleteBudgetItemAction, saveBudgetItemAction } from '@/presentation/actions/budget.actions';
-import { brl, moneyInput, qtyInput } from '@/presentation/lib/format';
-import { useDialog } from '../hooks/useDialog';
+import { createBudgetItemAction, updateBudgetItemAction } from '@/presentation/actions/budget.actions';
+import { moneyInput, qtyInput } from '@/presentation/lib/format';
 
 export interface BudgetItemModalProps {
   open: boolean;
+  /** null = novo item */
   item: BudgetItemDTO | null;
   ambients: string[];
   categories: string[];
-  /** Ambiente sugerido ao criar (ex.: filtro ativo). */
   defaultAmbient?: string;
   onClose: () => void;
   onSaved: (item: BudgetItemDTO, created: boolean) => void;
-  onDeleted: (id: string) => void;
 }
 
-export interface SubItemDraft {
-  key: string;
-  id?: string;
-  name: string;
-  url: string;
-  quantity: string;
-  unitPrice: string;
-  isBought: boolean;
-}
+export type ItemTab = 'essential' | 'details';
 
-type FormState = Omit<BudgetItemInput, 'subItems' | 'status'> & { status: PurchaseStatus };
+export const AMOUNT_MODE_OPTIONS = [
+  { id: 'quotes', label: 'Pelos orçamentos', hint: 'Usa o escolhido ou, se nenhum, o menor.' },
+  { id: 'auto', label: 'Soma dos links', hint: 'Soma os produtos com preço; pago = os comprados.' },
+  { id: 'manual', label: 'Digitar valor', hint: 'Você informa o total à mão.' },
+] as const;
 
-let keySeq = 0;
-const newKey = () => `sub-${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
+type Form = BudgetItemInput;
 
-function emptyForm(defaultAmbient = ''): FormState {
-  return {
-    name: '', ambient: defaultAmbient, category: '', plannedQuantity: '', unit: 'un.', boughtQuantity: '',
-    status: 'A confirmar', quote: '', paid: '', vendor: '', purchaseDate: '', note: '', source: '', amountMode: 'manual',
-  };
-}
+const empty = (ambient = ''): Form => ({
+  name: '', ambient, category: '', plannedQuantity: '1', unit: 'un.', boughtQuantity: '', status: 'A confirmar',
+  amountMode: 'quotes', quote: '', paid: '', vendor: '', purchaseDate: '', note: '', source: '',
+});
 
-function formFromItem(i: BudgetItemDTO): FormState {
-  return {
-    id: i.id, name: i.name, ambient: i.ambient, category: i.category,
-    plannedQuantity: qtyInput(i.plannedQuantity), unit: i.unit, boughtQuantity: qtyInput(i.boughtQuantity),
-    status: i.status, quote: moneyInput(i.quote), paid: moneyInput(i.paid), vendor: i.vendor,
-    purchaseDate: i.purchaseDate, note: i.note, source: i.source, amountMode: i.amountMode,
-  };
-}
+const fromItem = (i: BudgetItemDTO): Form => ({
+  name: i.name, ambient: i.ambient, category: i.category, plannedQuantity: qtyInput(i.plannedQuantity), unit: i.unit,
+  boughtQuantity: qtyInput(i.boughtQuantity), status: i.status, amountMode: i.amountMode, quote: moneyInput(i.quote),
+  paid: moneyInput(i.paid), vendor: i.vendor, purchaseDate: i.purchaseDate, note: i.note, source: i.source,
+});
 
-const parseQty = (v: string): number | null => {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
+const qty = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : null);
+
+/** Campos que ficam em cada aba — usado para levar o usuário até o erro. */
+const FIELD_TAB: Record<string, ItemTab> = {
+  name: 'essential', ambient: 'essential', category: 'essential', status: 'essential', plannedQuantity: 'essential', unit: 'essential',
 };
-
-const safeMoney = (v: string): Money | null => {
-  try {
-    return Money.parse(v);
-  } catch {
-    return null;
-  }
-};
-
-export function subItemTotal(s: SubItemDraft): Money | null {
-  const price = safeMoney(s.unitPrice);
-  const qty = parseQty(s.quantity) ?? 1;
-  return price && qty > 0 ? price.multiply(qty) : null;
-}
-
-export function isUrlValid(url: string): boolean {
-  if (!url.trim()) return false;
-  try {
-    Url.create(url);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function useBudgetItemModal(props: BudgetItemModalProps) {
-  const { open, item, defaultAmbient, onClose, onSaved, onDeleted } = props;
-  const [form, setForm] = useState<FormState>(() => emptyForm(defaultAmbient));
-  const [subItems, setSubItems] = useState<SubItemDraft[]>([]);
+  const { open, item, defaultAmbient, onSaved } = props;
+  const [form, setForm] = useState<Form>(() => empty(defaultAmbient));
+  const [tab, setTab] = useState<ItemTab>('essential');
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
-  const [deleting, startDelete] = useTransition();
 
-  // (Re)inicializa o formulário sempre que o modal abre.
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setConfirmDelete(false);
-    setDeleteError(null);
-    if (item) {
-      setForm(formFromItem(item));
-      setSubItems(
-        item.subItems.map((s) => ({
-          key: s.id, id: s.id, name: s.name, url: s.url,
-          quantity: qtyInput(s.quantity), unitPrice: moneyInput(s.unitPrice), isBought: s.isBought,
-        })),
-      );
-    } else {
-      setForm(emptyForm(defaultAmbient));
-      setSubItems([]);
-    }
+    setTab('essential');
+    setForm(item ? fromItem(item) : empty(defaultAmbient));
   }, [open, item, defaultAmbient]);
 
-  const busy = saving || deleting;
-  const safeClose = useCallback(() => {
-    if (!busy) onClose();
-  }, [busy, onClose]);
-  const dialog = useDialog(open, safeClose);
-
-  const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     if (error?.field === key) setError(null);
   };
 
-  const subItemsOps = {
-    add: () =>
-      setSubItems((list) => [...list, { key: newKey(), name: '', url: '', quantity: '1', unitPrice: '', isBought: false }]),
-    update: (key: string, patch: Partial<SubItemDraft>) =>
-      setSubItems((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s))),
-    remove: (key: string) => setSubItems((list) => list.filter((s) => s.key !== key)),
-    move: (key: string, dir: -1 | 1) =>
-      setSubItems((list) => {
-        const idx = list.findIndex((s) => s.key === key);
-        const target = idx + dir;
-        if (idx < 0 || target < 0 || target >= list.length) return list;
-        const copy = [...list];
-        const [moved] = copy.splice(idx, 1);
-        if (moved) copy.splice(target, 0, moved);
-        return copy;
-      }),
-  };
-
-  /** Prévia dos valores derivados dos sub-itens (modo automático). */
-  const autoTotals = useMemo(() => {
-    const totals = subItems.map((s) => ({ s, total: subItemTotal(s) }));
-    const priced = totals.filter((t) => t.total !== null);
-    const bought = priced.filter((t) => t.s.isBought);
-    return {
-      quote: priced.length ? Money.sum(priced.map((t) => t.total)) : null,
-      paid: bought.length ? Money.sum(bought.map((t) => t.total)) : null,
-      pricedCount: priced.length,
-      boughtCount: subItems.filter((s) => s.isBought).length,
-    };
-  }, [subItems]);
-
-  const validateClient = (): { message: string; field?: string } | null => {
-    try {
-      BudgetItem.assertBoughtNotAbovePlanned(parseQty(form.plannedQuantity), parseQty(form.boughtQuantity));
-      if (form.amountMode === 'manual') {
-        Money.parse(form.quote, 'quote');
-        Money.parse(form.paid, 'paid');
-      }
-    } catch (e) {
-      if (e instanceof DomainError) return { message: e.message, field: e.field };
-    }
-    for (const s of subItems) {
-      if (!s.name.trim()) return { message: 'Todo sub-item precisa de um nome.', field: 'subItems' };
-      if (!isUrlValid(s.url)) return { message: `Link inválido em "${s.name}".`, field: 'subItems' };
-    }
-    if (form.amountMode === 'auto' && subItems.length === 0) {
-      return { message: 'Adicione pelo menos um sub-item para usar o modo automático.', field: 'amountMode' };
-    }
-    return null;
+  const fail = (message: string, field?: string) => {
+    setError({ message, field });
+    if (field) setTab(FIELD_TAB[field] ?? 'details');
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const clientError = validateClient();
-    if (clientError) {
-      setError(clientError);
-      return;
+    if (!form.name.trim()) return fail('Informe o nome do item.', 'name');
+    if (!form.ambient.trim()) return fail('Informe o ambiente.', 'ambient');
+    if (!form.category.trim()) return fail('Informe a categoria.', 'category');
+    try {
+      BudgetItem.assertBoughtNotAbovePlanned(qty(form.plannedQuantity), qty(form.boughtQuantity));
+      if (form.amountMode === 'manual') Money.parse(form.quote, 'quote');
+      Money.parse(form.paid, 'paid');
+    } catch (err) {
+      if (err instanceof DomainError) return fail(err.message, err.field);
     }
-    const input: BudgetItemInput = {
-      ...form,
-      subItems: subItems.map(({ id, name, url, quantity, unitPrice, isBought }) => ({ id, name, url, quantity, unitPrice, isBought })),
-    };
+    if (form.amountMode === 'auto' && item && item.subItems.length === 0) {
+      return fail('Para somar os links, adicione pelo menos um link com preço na página do item.', 'amountMode');
+    }
     startSave(async () => {
-      const res = await saveBudgetItemAction(input);
-      if (!res.ok) {
-        setError({ message: res.error, field: res.field });
-        return;
-      }
+      const res = item ? await updateBudgetItemAction(item.id, form) : await createBudgetItemAction(form);
+      if (!res.ok) return fail(res.error, res.field);
       onSaved(res.data, !item);
     });
   };
 
-  const confirmRemove = () => {
-    if (!item) return;
-    setDeleteError(null);
-    startDelete(async () => {
-      const res = await deleteBudgetItemAction(item.id);
-      if (!res.ok) {
-        setDeleteError(res.error);
-        return;
-      }
-      setConfirmDelete(false);
-      onDeleted(item.id);
-    });
-  };
+  const hasSelectedQuote = !!item?.quoteAnalysis.selectedId;
 
   return {
-    dialogRef: dialog.ref,
-    onBackdropClick: dialog.onBackdropClick,
     isEditing: !!item,
     title: item ? 'Editar item' : 'Novo item',
+    eyebrow: item ? item.ambient : 'Lista de compras',
     form,
-    setField,
+    set,
+    tab,
+    setTab,
+    tabs: [
+      { id: 'essential' as const, label: 'Essencial' },
+      { id: 'details' as const, label: 'Valores e detalhes' },
+    ],
     statuses: PURCHASE_STATUSES,
-    subItems,
-    subItemsOps,
-    autoTotals: {
-      quote: brl(autoTotals.quote?.reais ?? null),
-      paid: brl(autoTotals.paid?.reais ?? null),
-      pricedCount: autoTotals.pricedCount,
-      boughtCount: autoTotals.boughtCount,
-    },
+    amountModes: AMOUNT_MODE_OPTIONS,
+    showManualQuote: form.amountMode === 'manual',
+    showPaid: form.amountMode !== 'auto',
+    showVendor: !hasSelectedQuote,
     error,
     saving,
-    deleting,
-    busy,
-    close: safeClose,
     submit,
-    confirmDelete,
-    askDelete: () => setConfirmDelete(true),
-    cancelDelete: () => !deleting && setConfirmDelete(false),
-    confirmRemove,
-    deleteError,
   };
 }

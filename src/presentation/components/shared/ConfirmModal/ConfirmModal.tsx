@@ -15,7 +15,7 @@ export function ConfirmModal(props: ConfirmModalProps) {
     >
       {props.open && (
         <div className="p-6">
-          <h2 id="confirm-title" className="text-xl font-semibold">
+          <h2 id="confirm-title" className="text-xl font-medium">
             {props.title}
           </h2>
           {props.description && <div className="mt-2 text-sm leading-relaxed text-ink-muted">{props.description}</div>}

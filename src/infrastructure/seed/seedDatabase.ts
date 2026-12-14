@@ -36,10 +36,23 @@ export async function seedDatabase(sql: Sql): Promise<{ users: number; items: nu
         purchase_date: i.date || null,
         note: i.note,
         source: i.source,
-        amount_mode: 'manual',
+        amount_mode: 'quotes',
         position,
       }));
       await tx`insert into budget_items ${tx(rows)}`;
+      // Valores já cotados no protótipo viram orçamentos de verdade (escolhidos).
+      const quoteRows = SEED_ITEMS.filter((i) => i.quote !== null).map((i) => ({
+        budget_item_id: i.id,
+        vendor: i.vendor || 'Fornecedor não informado',
+        amount_cents: Math.round((i.quote ?? 0) * 100),
+        received_at: i.id === 'i15' ? '2026-11-18' : null,
+        notes:
+          i.id === 'i15'
+            ? 'Orçamento 006.445 — total R$ 5.277,54 com desconto de R$ 527,54.'
+            : 'Referência de preço exibida na proposta.',
+        is_selected: true,
+      }));
+      if (quoteRows.length) await tx`insert into quotes ${tx(quoteRows)}`;
       items = rows.length;
     }
 

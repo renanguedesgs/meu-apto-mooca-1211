@@ -1,4 +1,4 @@
-import type { BackupFileV2, BackupSerializer, BudgetItemDTO, ExportedFile } from '@/application';
+import type { BackupFileV3, BackupSerializer, BudgetItemDTO, ExportedFile } from '@/application';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -14,11 +14,11 @@ const brQty = (n: number | null) => (n === null ? '' : String(n).replace('.', ',
 
 const HEADERS = [
   'Ambiente', 'Categoria', 'Item', 'Qtd prevista', 'Unidade', 'Qtd comprada', 'Situação',
-  'Orçado R$', 'Pago R$', 'Fornecedor', 'Data', 'Observações', 'Fonte', 'Modo de valores', 'Sub-itens / links',
+  'Orçado R$', 'Pago R$', 'Fornecedor', 'Data', 'Observações', 'Fonte', 'Origem do orçado', 'Nº de orçamentos', 'Orçamentos', 'Links',
 ];
 
 export class DefaultBackupSerializer implements BackupSerializer {
-  toJson(backup: BackupFileV2): ExportedFile {
+  toJson(backup: BackupFileV3): ExportedFile {
     return {
       filename: `mooca1211-backup-${today()}.json`,
       mimeType: 'application/json; charset=utf-8',
@@ -42,7 +42,18 @@ export class DefaultBackupSerializer implements BackupSerializer {
         i.purchaseDate,
         i.note,
         i.source,
-        i.amountMode === 'auto' ? 'Automático (sub-itens)' : 'Manual',
+        i.amountMode === 'auto' ? 'Soma dos links' : i.amountMode === 'manual' ? 'Manual' : 'Orçamentos',
+        String(i.quotes.length),
+        [...i.quotes]
+          .sort((a, b) => a.amount - b.amount)
+          .map(
+            (q) =>
+              `${q.isSelected ? '★ ' : ''}${q.vendor}: R$ ${brNumber(q.amount)}` +
+              (q.leadTimeDays !== null ? ` • ${q.leadTimeDays} dias` : '') +
+              (q.paymentTerms ? ` • ${q.paymentTerms}` : '') +
+              (q.validUntil ? ` • válido até ${q.validUntil}` : ''),
+          )
+          .join(' | '),
         i.subItems
           .map((s) => `${s.isBought ? '[x]' : '[ ]'} ${s.name} ×${brQty(s.quantity)}${s.total !== null ? ` = R$ ${brNumber(s.total)}` : ''} ${s.url}`)
           .join(' | '),
